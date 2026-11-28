@@ -15,10 +15,10 @@
 ```powershell
 cd mobile
 flutter pub get
-flutter run --dart-define-from-file=config/development.json
+flutter run --dart-define-from-file=config/preview.json
 ```
 
-`ENABLE_DEMO_DATA=true` chỉ dành cho phát triển. Giá minh họa có nhãn trong giao diện, không phải báo giá giao dịch. Cấu hình production trong `mobile/config/production.json` tắt dữ liệu demo.
+`config/preview.json` bật dữ liệu minh họa và không gọi backend để xem giao diện trên máy thật hoặc máy ảo. Giá minh họa có nhãn trong giao diện, không phải báo giá giao dịch. `config/development.json` dành cho phát triển có backend; `mobile/config/production.json` tắt dữ liệu demo.
 
 ## Chạy backend
 
@@ -48,7 +48,7 @@ Tạo APK Android debug (cần Android SDK và dung lượng trống phù hợp)
 
 ```powershell
 cd mobile
-flutter build apk --debug --target-platform=android-arm64 --dart-define-from-file=config/development.json
+flutter build apk --debug --target-platform=android-arm64 --dart-define-from-file=config/preview.json
 ```
 
 APK ARM64 dùng kiểm tra hiện tại nằm ở `build/app/outputs/flutter-apk/app-debug.apk`; đây là bản debug chưa ký phát hành.

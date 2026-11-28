@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_shell.dart';
@@ -8,6 +9,7 @@ import 'features/onboarding/onboarding_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('vi');
   final preferences = await SharedPreferences.getInstance();
   final store = AppStore(LocalDatabase(), preferences);
   await store.initialize();

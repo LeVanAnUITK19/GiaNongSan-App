@@ -1,6 +1,6 @@
 {
   "APP_ENV": "production",
-  "API_BASE_URL": "",
+  "API_BASE_URL": "https://gianongsan-app.onrender.com/api/v1",
   "ENABLE_DEMO_DATA": false,
   "ENABLE_ADS": false,
   "ENABLE_FIREBASE": false

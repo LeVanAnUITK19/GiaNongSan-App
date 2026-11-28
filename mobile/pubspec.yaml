@@ -27,4 +27,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/logo.png
+    - assets/branding/logo-mark.png
     - assets/backgrounds/onboarding-coffee.png
