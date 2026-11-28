@@ -126,7 +126,9 @@ function responseRows(payload: unknown): JsonRecord[] {
 
 function toObservation(record: JsonRecord, fetchedAt: Date): ProviderPrice | undefined {
   const commodityId = mapCommodityId(productValues(record));
-  const price = parsePrice(firstValue(record, ['price', 'price_vnd', 'priceValue', 'current_price', 'average_price', 'avg_price']));
+  const price = parsePrice(firstValue(record, [
+    'price', 'price_vnd', 'priceValue', 'current_price', 'average_price', 'avg_price', 'value',
+  ]));
   if (!commodityId || price === undefined) return undefined;
 
   const unitValue = firstText(record, ['unit', 'price_unit', 'priceUnit']);
@@ -138,7 +140,7 @@ function toObservation(record: JsonRecord, fetchedAt: Date): ProviderPrice | und
   ]) ?? 'Toàn quốc';
   const sourceObservedAt = parseDate(firstValue(record, [
     'observedAt', 'observed_at', 'quotedAt', 'quoted_at', 'price_date', 'priceDate',
-    'date', 'updatedAt', 'updated_at',
+    'recordedAt', 'recorded_at', 'date', 'updatedAt', 'updated_at',
   ]));
   const observedAt = sourceObservedAt ?? fetchedAt;
   const sourceId = firstText(record, ['sourceRecordId', 'source_record_id', 'recordId', 'record_id', 'id']);

@@ -167,6 +167,8 @@ class _HomeMarketPanel extends StatefulWidget {
 class _HomeMarketPanelState extends State<_HomeMarketPanel> {
   final _repository = MarketDataRepository();
   List<CommodityQuote> _quotes = enableDemoData ? demoQuotes : const [];
+  bool _loading = true;
+  bool _requestFailed = false;
 
   @override
   void initState() {
@@ -175,8 +177,15 @@ class _HomeMarketPanelState extends State<_HomeMarketPanel> {
   }
 
   Future<void> _load() async {
-    final items = await _repository.latest();
-    if (mounted) setState(() => _quotes = items);
+    if (mounted) setState(() => _loading = true);
+    final result = await _repository.loadLatest();
+    if (mounted) {
+      setState(() {
+        _quotes = result.quotes;
+        _requestFailed = result.requestFailed;
+        _loading = false;
+      });
+    }
   }
 
   @override
@@ -184,47 +193,69 @@ class _HomeMarketPanelState extends State<_HomeMarketPanel> {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       if (_quotes.isEmpty)
-        const Card(
+        Card(
           color: AppColors.darkGreen,
-          child: Padding(
-            padding: EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'GIÁ THỊ TRƯỜNG',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 11,
+          child: InkWell(
+            onTap: _loading ? null : _load,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'GIÁ THỊ TRƯỜNG',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'Theo dõi giá nông sản',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Theo dõi giá nông sản',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 6),
-                      Text(
-                        'Nguồn dữ liệu chưa kết nối',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(height: 6),
+                        Text(
+                          _loading
+                              ? 'Đang lấy giá mới nhất…'
+                              : _requestFailed
+                              ? 'Không kết nối được. Chạm để thử lại.'
+                              : 'Chưa có giá được đồng bộ. Chạm để tải lại.',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Icon(Icons.cloud_off_outlined, color: AppColors.gold, size: 35),
-              ],
+                  if (_loading)
+                    const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.gold,
+                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.refresh_rounded,
+                      color: AppColors.gold,
+                      size: 30,
+                    ),
+                ],
+              ),
             ),
           ),
         )
@@ -236,11 +267,27 @@ class _HomeMarketPanelState extends State<_HomeMarketPanel> {
         onTap: widget.onTap,
       ),
       if (_quotes.isEmpty)
-        const Card(
-          child: EmptyState(
-            title: 'Chưa có nguồn giá',
-            message: 'Giá sẽ hiển thị sau khi kết nối backend và nguồn dữ liệu được xác minh.',
-            icon: Icons.cloud_off_outlined,
+        Card(
+          child: Column(
+            children: [
+              EmptyState(
+                title: _requestFailed
+                    ? 'Không tải được giá'
+                    : 'Chưa có giá trong hệ thống',
+                message: _requestFailed ? 'Giữ kết nối mạng và thử tải lại.' : 'Giá sẽ hiện tại đây sau khi nguồn được đồng bộ vào Atlas.',
+                icon: _requestFailed
+                    ? Icons.cloud_off_outlined
+                    : Icons.price_change_outlined,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: OutlinedButton.icon(
+                  onPressed: _loading ? null : _load,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Tải lại giá'),
+                ),
+              ),
+            ],
           ),
         )
       else
@@ -294,6 +341,10 @@ class _MarketSummaryHero extends StatelessWidget {
                     ),
                     if (quote.isDemo) const DemoBadge(text: 'Giá minh họa'),
                     if (quote.isCached) const DemoBadge(text: 'Đã lưu'),
+                    if (!quote.isDemo && !quote.isCached)
+                      DemoBadge(
+                        text: quote.source.isEmpty ? 'Giá API' : quote.source,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -314,7 +365,7 @@ class _MarketSummaryHero extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                if (quote.change != 0) ...[
+                if (quote.hasChange) ...[
                   const SizedBox(height: 5),
                   PriceMovement(
                     value:
@@ -323,6 +374,13 @@ class _MarketSummaryHero extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 10),
+                Text(
+                  '${quote.market} • ${formatDate(quote.observedAt ?? DateTime.now())}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+                const SizedBox(height: 8),
                 const Text(
                   'Xem bảng giá  →',
                   style: TextStyle(
@@ -372,7 +430,7 @@ class _HomeQuoteRows extends StatelessWidget {
             subtitle: Text(
               quotes[i].isDemo
                   ? 'Dữ liệu minh họa • không phải giá giao dịch'
-                  : quotes[i].market,
+                  : '${quotes[i].market} • ${quotes[i].source.isEmpty ? 'Nguồn chưa rõ' : quotes[i].source} • ${formatDate(quotes[i].observedAt ?? DateTime.now())}${quotes[i].isCached ? ' • Đã lưu' : ''}',
               style: const TextStyle(fontSize: 11),
             ),
             trailing: Column(
@@ -383,7 +441,7 @@ class _HomeQuoteRows extends StatelessWidget {
                   '${formatNumber(quotes[i].price)} đ/${quotes[i].unit}',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
-                if (quotes[i].change != 0)
+                if (quotes[i].hasChange)
                   PriceMovement(
                     value:
                         '${quotes[i].change > 0 ? '+' : '−'}${formatNumber(quotes[i].change.abs())}',

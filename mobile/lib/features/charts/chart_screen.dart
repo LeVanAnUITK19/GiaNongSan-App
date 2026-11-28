@@ -18,6 +18,11 @@ class _ChartScreenState extends State<ChartScreen> {
   late Future<List<PricePoint>> _history;
   String _period = '30 ngày';
   bool _salePrice = false;
+  bool _loading = true;
+  bool _requestFailed = false;
+  MarketDataSource _dataSource = enableDemoData
+      ? MarketDataSource.demo
+      : MarketDataSource.empty;
 
   @override
   void initState() {
@@ -27,12 +32,16 @@ class _ChartScreenState extends State<ChartScreen> {
   }
 
   Future<void> _loadQuotes() async {
-    final quotes = await _repository.latest();
+    if (mounted) setState(() => _loading = true);
+    final result = await _repository.loadLatest();
     if (!mounted) return;
     setState(() {
-      _quotes = quotes;
-      if (quotes.isNotEmpty) _quote = quotes.first;
+      _quotes = result.quotes;
+      _dataSource = result.source;
+      _requestFailed = result.requestFailed;
+      if (_quotes.isNotEmpty) _quote = _quotes.first;
       _history = _loadHistory();
+      _loading = false;
     });
   }
 
@@ -57,6 +66,17 @@ class _ChartScreenState extends State<ChartScreen> {
       title: const Text('Biểu đồ giá'),
       actions: [
         IconButton(
+          tooltip: 'Làm mới giá',
+          onPressed: _loading ? null : _loadQuotes,
+          icon: _loading
+              ? const SizedBox(
+                  width: 19,
+                  height: 19,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.refresh_rounded),
+        ),
+        IconButton(
           tooltip: 'Tùy chỉnh biểu đồ',
           onPressed: _showSettings,
           icon: const Icon(Icons.tune_rounded),
@@ -65,12 +85,33 @@ class _ChartScreenState extends State<ChartScreen> {
     ),
     body: ScreenBody(
       child: _quotes.isEmpty
-          ? const EmptyState(
-              title: 'Chưa có lịch sử giá',
-              message:
-                  'Kết nối backend với nguồn giá được cấp phép để xem biểu đồ.',
-              icon: Icons.show_chart_rounded,
-            )
+          ? _loading
+                ? const Center(child: CircularProgressIndicator())
+                : Card(
+                    child: Column(
+                      children: [
+                        EmptyState(
+                          title: _requestFailed
+                              ? 'Không tải được giá'
+                              : 'Chưa có dữ liệu giá',
+                          message: _requestFailed
+                              ? 'Kiểm tra mạng rồi thử tải lại.'
+                              : 'Giá sẽ xuất hiện sau khi backend đồng bộ dữ liệu.',
+                          icon: _requestFailed
+                              ? Icons.cloud_off_outlined
+                              : Icons.show_chart_rounded,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: OutlinedButton.icon(
+                            onPressed: _loadQuotes,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Thử lại'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -120,39 +161,54 @@ class _ChartScreenState extends State<ChartScreen> {
                         Row(
                           children: [
                             DemoBadge(
-                              text: _quote.isDemo
-                                  ? 'Lịch sử minh họa'
-                                  : _quote.isCached
-                                  ? 'Đã lưu'
-                                  : 'Lịch sử giá',
+                              text: switch (_dataSource) {
+                                MarketDataSource.live =>
+                                  _quote.source.isEmpty
+                                      ? 'Giá cập nhật'
+                                      : _quote.source,
+                                MarketDataSource.cached => 'Đã lưu trên máy',
+                                MarketDataSource.demo => 'Giá minh họa',
+                                MarketDataSource.empty => 'Chưa có dữ liệu',
+                                MarketDataSource.unavailable => 'Mất kết nối',
+                              },
                             ),
                             const Spacer(),
-                            PopupMenuButton<String>(
-                              initialValue: _salePrice ? 'Bán' : 'Mua',
-                              onSelected: (value) =>
-                                  setState(() => _salePrice = value == 'Bán'),
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'Mua',
-                                  child: Text('Giá thu mua'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Bán',
-                                  child: Text('Giá bán tham khảo'),
-                                ),
-                              ],
-                              child: Row(
-                                children: [
-                                  Text(
-                                    _salePrice ? 'Giá bán' : 'Giá thu mua',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            if (_quote.isDemo)
+                              PopupMenuButton<String>(
+                                initialValue: _salePrice ? 'Bán' : 'Mua',
+                                onSelected: (value) =>
+                                    setState(() => _salePrice = value == 'Bán'),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: 'Mua',
+                                    child: Text('Giá thu mua'),
                                   ),
-                                  const Icon(Icons.keyboard_arrow_down_rounded),
+                                  PopupMenuItem(
+                                    value: 'Bán',
+                                    child: Text('Giá bán tham khảo'),
+                                  ),
                                 ],
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      _salePrice
+                                          ? 'Giá bán minh họa'
+                                          : 'Giá thu mua',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              const Text(
+                                'Giá thu mua',
+                                style: TextStyle(fontWeight: FontWeight.w700),
                               ),
-                            ),
                           ],
                         ),
                         const SizedBox(height: 13),
@@ -162,13 +218,13 @@ class _ChartScreenState extends State<ChartScreen> {
                               ?.copyWith(fontWeight: FontWeight.w900),
                         ),
                         const SizedBox(height: 6),
-                        _quote.isDemo
+                        _quote.isDemo && _quote.hasChange
                             ? const PriceMovement(
                                 value: '+8.500 (+9,44%) trong 30 ngày',
                               )
-                            : _quote.change == 0
+                            : !_quote.hasChange
                             ? const Text(
-                                'Chưa có số liệu thay đổi từ nguồn',
+                                'Nguồn chưa cung cấp mức tăng/giảm',
                                 style: TextStyle(
                                   color: AppColors.muted,
                                   fontSize: 12,
@@ -192,17 +248,30 @@ class _ChartScreenState extends State<ChartScreen> {
                             height: 235,
                             child: FutureBuilder<List<PricePoint>>(
                               future: _history,
-                              builder: (context, snapshot) =>
-                                  snapshot.data != null &&
-                                      snapshot.data!.length > 1
-                                  ? _ActualHistoryChart(points: snapshot.data!)
-                                  : const Center(
-                                      child: EmptyState(
-                                        title: 'Chưa có chuỗi lịch sử',
-                                        message: 'Nguồn giá chưa cung cấp dữ liệu lịch sử cho sản phẩm này.',
-                                        icon: Icons.show_chart_rounded,
-                                      ),
-                                    ),
+                              builder: (context, snapshot) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(),
+                                  );
+                                }
+                                final points =
+                                    snapshot.data ?? const <PricePoint>[];
+                                if (points.length > 1) {
+                                  return _ActualHistoryChart(points: points);
+                                }
+                                return Center(
+                                  child: EmptyState(
+                                    title: points.length == 1
+                                        ? 'Mới có một mốc giá'
+                                        : 'Chưa có chuỗi lịch sử',
+                                    message: points.length == 1
+                                        ? 'Cần thêm các mốc giá theo thời gian để vẽ biểu đồ.'
+                                        : 'Giá hiện tại vẫn được hiển thị; chưa có đủ mốc lịch sử để vẽ.',
+                                    icon: Icons.show_chart_rounded,
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         if (_quote.isDemo)

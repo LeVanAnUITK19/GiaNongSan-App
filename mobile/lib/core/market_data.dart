@@ -6,6 +6,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_store.dart';
 
+enum MarketDataSource { live, cached, demo, empty, unavailable }
+
+class LatestQuotesResult {
+  const LatestQuotesResult({
+    required this.quotes,
+    required this.source,
+    this.requestFailed = false,
+  });
+
+  final List<CommodityQuote> quotes;
+  final MarketDataSource source;
+  final bool requestFailed;
+}
+
 class CommodityQuote {
   const CommodityQuote({
     required this.id,
@@ -21,6 +35,7 @@ class CommodityQuote {
     this.isDemo = false,
     this.isCached = false,
     this.positive = true,
+    this.hasChange = true,
   });
 
   final String id;
@@ -36,6 +51,7 @@ class CommodityQuote {
   final bool isDemo;
   final bool isCached;
   final bool positive;
+  final bool hasChange;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -50,6 +66,7 @@ class CommodityQuote {
     'positive': positive,
     'isDemo': isDemo,
     'isCached': isCached,
+    'hasChange': hasChange,
   };
 
   static CommodityQuote? fromApi(Map<String, dynamic> json) {
@@ -77,6 +94,7 @@ class CommodityQuote {
       source: json['source']?.toString() ?? '',
       observedAt: observed,
       positive: change >= 0,
+      hasChange: changeValue is num,
     );
   }
 
@@ -109,6 +127,9 @@ class CommodityQuote {
       positive: json['positive'] is bool
           ? json['positive'] as bool
           : change >= 0,
+      hasChange: json['hasChange'] is bool
+          ? json['hasChange'] as bool
+          : json['isDemo'] == true,
     );
   }
 
@@ -126,6 +147,7 @@ class CommodityQuote {
     isDemo: false,
     isCached: true,
     positive: positive,
+    hasChange: hasChange,
   );
 
   CommodityQuote copyWith({String? market}) => CommodityQuote(
@@ -142,6 +164,7 @@ class CommodityQuote {
     isDemo: isDemo,
     isCached: isCached,
     positive: positive,
+    hasChange: hasChange,
   );
 }
 
@@ -368,41 +391,94 @@ class PricePoint {
 }
 
 class MarketDataRepository {
-  MarketDataRepository({Dio? client}) : _dio = client ?? Dio();
+  MarketDataRepository({Dio? client})
+    : _dio =
+          client ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 25),
+            ),
+          );
   final Dio _dio;
 
-  static const _baseUrl = String.fromEnvironment('API_BASE_URL');
+  static const _baseUrlValue = String.fromEnvironment('API_BASE_URL');
+  static final _baseUrl = _baseUrlValue.replaceFirst(RegExp(r'/+$'), '');
   static const _cacheKey = 'latest_price_cache_v1';
 
-  Future<List<CommodityQuote>> latest({String? market}) async {
-    if (_baseUrl.isEmpty) return enableDemoData ? demoQuotes : _cachedOrEmpty();
+  Future<List<CommodityQuote>> latest({String? market}) async =>
+      (await loadLatest(market: market)).quotes;
+
+  Future<LatestQuotesResult> loadLatest({String? market}) async {
+    if (_baseUrl.isEmpty) {
+      if (enableDemoData) {
+        return LatestQuotesResult(
+          quotes: _filterMarket(demoQuotes, market),
+          source: MarketDataSource.demo,
+        );
+      }
+      final cached = await _cachedOrEmpty();
+      return LatestQuotesResult(
+        quotes: _filterMarket(cached, market),
+        source: cached.isEmpty
+            ? MarketDataSource.empty
+            : MarketDataSource.cached,
+      );
+    }
+
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '$_baseUrl/market/prices/latest',
       );
       final rows = response.data?['items'];
-      final items = rows is List
-          ? rows
-                .whereType<Map<String, dynamic>>()
-                .map(CommodityQuote.fromApi)
-                .whereType<CommodityQuote>()
-                .toList()
-          : <CommodityQuote>[];
+      if (rows is! List) {
+        throw const FormatException('API không trả danh sách giá.');
+      }
+      final items = rows
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .map(CommodityQuote.fromApi)
+          .whereType<CommodityQuote>()
+          .toList();
+      if (rows.isNotEmpty && items.isEmpty) {
+        throw const FormatException('Không đọc được mã hoặc giá từ API.');
+      }
       if (items.isNotEmpty) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(
           _cacheKey,
           jsonEncode(items.map((item) => item.toJson()).toList()),
         );
-        return _filterMarket(items, market);
+        return LatestQuotesResult(
+          quotes: _filterMarket(items, market),
+          source: MarketDataSource.live,
+        );
       }
-    } on DioException {
-      // Keep the last on-device price cache available when the network is down.
+      final cached = await _cachedOrEmpty();
+      return LatestQuotesResult(
+        quotes: _filterMarket(cached, market),
+        source: cached.isEmpty
+            ? MarketDataSource.empty
+            : MarketDataSource.cached,
+      );
     } catch (_) {
-      // A malformed API response is treated as unavailable, never as a price.
+      // Preserve the last known real quote, marked as cached, when API access fails.
     }
-    if (enableDemoData) return _filterMarket(demoQuotes, market);
-    return _filterMarket(await _cachedOrEmpty(), market);
+    if (enableDemoData) {
+      return LatestQuotesResult(
+        quotes: _filterMarket(demoQuotes, market),
+        source: MarketDataSource.demo,
+        requestFailed: true,
+      );
+    }
+    final cached = await _cachedOrEmpty();
+    return LatestQuotesResult(
+      quotes: _filterMarket(cached, market),
+      source: cached.isEmpty
+          ? MarketDataSource.unavailable
+          : MarketDataSource.cached,
+      requestFailed: true,
+    );
   }
 
   Future<List<PricePoint>> history({
@@ -466,6 +542,7 @@ class MarketDataRepository {
               observedAt: observed,
               isCached: true,
               positive: row['positive'] as bool? ?? true,
+              hasChange: row['hasChange'] as bool? ?? false,
             );
           })
           .whereType<CommodityQuote>()

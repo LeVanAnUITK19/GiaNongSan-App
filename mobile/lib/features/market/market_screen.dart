@@ -20,6 +20,10 @@ class _MarketScreenState extends State<MarketScreen> {
   final MarketDataRepository _repository = MarketDataRepository();
   List<CommodityQuote> _quotes = enableDemoData ? demoQuotes : const [];
   bool _loading = true;
+  bool _requestFailed = false;
+  MarketDataSource _dataSource = enableDemoData
+      ? MarketDataSource.demo
+      : MarketDataSource.empty;
 
   @override
   void initState() {
@@ -28,22 +32,50 @@ class _MarketScreenState extends State<MarketScreen> {
   }
 
   Future<void> _loadQuotes() async {
-    setState(() => _loading = true);
-    final items = await _repository.latest(market: _region);
+    if (mounted) setState(() => _loading = true);
+    final result = await _repository.loadLatest();
     if (!mounted) return;
     setState(() {
-      _quotes = items;
+      _quotes = result.quotes;
+      _dataSource = result.source;
+      _requestFailed = result.requestFailed;
+      if (_region != 'Toàn quốc' &&
+          !_quotes.any((quote) => quote.market == _region)) {
+        _region = 'Toàn quốc';
+      }
       _loading = false;
     });
   }
 
   List<CommodityQuote> get _filtered => _quotes.where((quote) {
     final groupMatch = _group == 'Tất cả' || quote.group == _group;
+    final regionMatch =
+        _region == 'Toàn quốc' ||
+        quote.market == _region ||
+        quote.market == 'Toàn quốc';
     final queryMatch = quote.name.toLowerCase().contains(
       _query.toLowerCase().trim(),
     );
-    return groupMatch && queryMatch;
+    return groupMatch && regionMatch && queryMatch;
   }).toList();
+
+  List<String> get _regions => [
+    'Toàn quốc',
+    ...(_quotes
+        .map((quote) => quote.market)
+        .where((market) => market.isNotEmpty && market != 'Toàn quốc')
+        .toSet()
+        .toList()
+      ..sort()),
+  ];
+
+  String get _sourceLabel => switch (_dataSource) {
+    MarketDataSource.live => 'Giá từ Nông Sản 360',
+    MarketDataSource.cached => 'Đã lưu trên máy',
+    MarketDataSource.demo => 'Giá minh họa',
+    MarketDataSource.empty => 'Chưa có dữ liệu',
+    MarketDataSource.unavailable => 'Mất kết nối',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -142,37 +174,20 @@ class _MarketScreenState extends State<MarketScreen> {
                 DropdownButton<String>(
                   value: _region,
                   underline: const SizedBox.shrink(),
-                  items:
-                      const [
-                            'Toàn quốc',
-                            'Đắk Lắk',
-                            'Gia Lai',
-                            'Lâm Đồng',
-                            'Đồng Nai',
-                            'Cần Thơ',
-                          ]
-                          .map(
-                            (region) => DropdownMenuItem(
-                              value: region,
-                              child: Text(region),
-                            ),
-                          )
-                          .toList(),
+                  items: _regions
+                      .map(
+                        (region) => DropdownMenuItem(
+                          value: region,
+                          child: Text(region),
+                        ),
+                      )
+                      .toList(),
                   onChanged: (value) {
                     setState(() => _region = value ?? _region);
-                    _loadQuotes();
                   },
                 ),
                 const Spacer(),
-                DemoBadge(
-                  text:
-                      _quotes.isNotEmpty &&
-                          _quotes.every((quote) => quote.isDemo)
-                      ? 'Giá minh họa'
-                      : _quotes.any((quote) => quote.isCached)
-                      ? 'Đã lưu trên máy'
-                      : 'Giá cập nhật',
-                ),
+                DemoBadge(text: _sourceLabel),
               ],
             ),
             const SizedBox(height: 8),
@@ -210,13 +225,41 @@ class _MarketScreenState extends State<MarketScreen> {
                   icon: Icons.public_rounded,
                 ),
               )
+            else if (_quotes.isEmpty)
+              Card(
+                child: Column(
+                  children: [
+                    EmptyState(
+                      title: _requestFailed
+                          ? 'Chưa kết nối được nguồn giá'
+                          : 'Chưa có giá được đồng bộ',
+                      message: _requestFailed
+                          ? 'Kiểm tra kết nối mạng rồi thử tải lại.'
+                          : 'Giá sẽ xuất hiện sau khi API đồng bộ dữ liệu vào Atlas.',
+                      icon: _requestFailed
+                          ? Icons.cloud_off_outlined
+                          : Icons.price_change_outlined,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+                      child: OutlinedButton.icon(
+                        onPressed: _loading ? null : _loadQuotes,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Thử tải lại'),
+                      ),
+                    ),
+                  ],
+                ),
+              )
             else if (_filtered.isEmpty)
               Card(
                 child: EmptyState(
                   title: _query.isEmpty
-                      ? 'Chưa có dữ liệu giá'
+                      ? 'Chưa có giá ở khu vực này'
                       : 'Không tìm thấy nông sản',
-                  message: 'Thử tải lại hoặc kết nối backend và nguồn giá đã được xác minh.',
+                  message: _query.isEmpty
+                      ? 'Nguồn hiện chưa có bản ghi cho $_region.'
+                      : 'Thử từ khóa hoặc nhóm nông sản khác.',
                   icon: Icons.search_off_rounded,
                 ),
               )
@@ -232,7 +275,7 @@ class _MarketScreenState extends State<MarketScreen> {
                           MaterialPageRoute(
                             builder: (_) => CommodityDetailScreen(
                               quote: _filtered[i],
-                              region: _region,
+                              region: _filtered[i].market,
                             ),
                           ),
                         ),
@@ -307,16 +350,28 @@ class _MarketScreenState extends State<MarketScreen> {
                         '${formatNumber(quote.price)} đ/${quote.unit}',
                         style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
-                      PriceMovement(
-                        value:
-                            '${quote.change > 0 ? '+' : ''}${formatNumber(quote.change)}',
-                        positive: quote.positive,
-                      ),
+                      if (quote.hasChange)
+                        PriceMovement(
+                          value:
+                              '${quote.change > 0 ? '+' : ''}${formatNumber(quote.change)}',
+                          positive: quote.positive,
+                        )
+                      else
+                        const Text(
+                          'Chưa có biến động',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: AppColors.muted,
+                          ),
+                        ),
                     ],
                   ),
                 ),
               const SizedBox(height: 8),
-              const DemoBadge(text: 'So sánh minh họa'),
+              const Text(
+                'Giá tham khảo theo dữ liệu đang có trong ứng dụng.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
             ],
           ),
         ),
@@ -352,11 +407,9 @@ class _QuoteRow extends StatelessWidget {
       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
     ),
     subtitle: Text(
-      '${quote.market} • ${quote.isDemo
-          ? 'Minh họa'
-          : quote.isCached
-          ? 'Đã lưu trên máy'
-          : 'Cập nhật ${formatDate(quote.observedAt ?? DateTime.now())}'}',
+      quote.isDemo
+          ? 'Dữ liệu minh họa • không phải giá giao dịch'
+          : '${quote.market} • ${quote.source.isEmpty ? 'Nguồn chưa rõ' : quote.source} • ${quote.isCached ? 'Đã lưu' : 'Cập nhật ${formatDate(quote.observedAt ?? DateTime.now())}'}',
       style: const TextStyle(fontSize: 11, color: AppColors.muted),
     ),
     trailing: SizedBox(
@@ -375,15 +428,19 @@ class _QuoteRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
-                PriceMovement(
-                  value:
-                      '${quote.change > 0
-                          ? '+'
-                          : quote.change == 0
-                          ? ''
-                          : '−'}${formatNumber(quote.change.abs())}',
-                  positive: quote.positive,
-                ),
+                if (quote.hasChange)
+                  PriceMovement(
+                    value:
+                        '${quote.change > 0 ? '+' : '−'}${formatNumber(quote.change.abs())}',
+                    positive: quote.positive,
+                  )
+                else
+                  const Text(
+                    'Chưa có biến động',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10, color: AppColors.muted),
+                  ),
               ],
             ),
           ),
@@ -537,22 +594,24 @@ class _CommodityDetailScreenState extends State<CommodityDetailScreen> {
                           ),
                     ),
                     const SizedBox(height: 6),
-                    PriceMovement(
-                      value:
-                          '${quote.change > 0
-                              ? '+'
-                              : quote.change == 0
-                              ? ''
-                              : '−'}${formatNumber(quote.change)} đ',
-                      positive: quote.positive,
-                    ),
+                    if (quote.hasChange)
+                      PriceMovement(
+                        value:
+                            '${quote.change > 0 ? '+' : '−'}${formatNumber(quote.change.abs())} đ',
+                        positive: quote.positive,
+                      )
+                    else
+                      const Text(
+                        'Nguồn chưa cung cấp mức tăng/giảm.',
+                        style: TextStyle(color: AppColors.muted, fontSize: 12),
+                      ),
                     const SizedBox(height: 18),
                     Row(
                       children: [
                         Expanded(
                           child: _DetailInfo(
                             label: 'Khu vực',
-                            value: widget.region,
+                            value: quote.market,
                           ),
                         ),
                         Expanded(
@@ -569,6 +628,24 @@ class _CommodityDetailScreenState extends State<CommodityDetailScreen> {
                                 : quote.source.isEmpty
                                 ? 'Chưa rõ'
                                 : quote.source,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 15,
+                          color: AppColors.muted,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Thời điểm ghi nhận: ${formatDate(quote.observedAt ?? DateTime.now())}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.muted,
                           ),
                         ),
                       ],
@@ -617,9 +694,18 @@ class _CommodityDetailScreenState extends State<CommodityDetailScreen> {
                                   snapshot.data != null &&
                                       snapshot.data!.length > 1
                                   ? _ActualLineChart(points: snapshot.data!)
-                                  : const EmptyState(
-                                      title: 'Chưa có chuỗi lịch sử',
-                                      message: 'Biểu đồ sẽ hiển thị khi backend có dữ liệu lịch sử được xác minh.',
+                                  : snapshot.connectionState ==
+                                        ConnectionState.waiting
+                                  ? const Center(
+                                      child: CircularProgressIndicator(),
+                                    )
+                                  : EmptyState(
+                                      title: snapshot.data?.length == 1
+                                          ? 'Mới có một mốc giá'
+                                          : 'Chưa có chuỗi lịch sử',
+                                      message: snapshot.data?.length == 1
+                                          ? 'Cần thêm các mốc giá theo thời gian để vẽ biểu đồ.'
+                                          : 'Giá hiện tại vẫn được hiển thị. Lịch sử sẽ xuất hiện khi nguồn có thêm bản ghi.',
                                       icon: Icons.show_chart_rounded,
                                     ),
                             ),
