@@ -5,7 +5,7 @@
   "description": "REST API modular cho Nông Sản Việt",
   "main": "dist/server.js",
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <23"
   },
   "scripts": {
     "dev": "tsx watch src/server.ts",
