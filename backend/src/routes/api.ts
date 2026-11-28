@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { commodities } from '../catalog/commodities.js';
 import { env } from '../config/env.js';
 import { PriceObservationModel } from '../models/price-observation.js';
+import { refreshPricesIfStale } from '../services/price-sync.js';
 
 export const apiRouter = Router();
 
@@ -36,6 +37,7 @@ apiRouter.get('/market/prices/latest', async (req, res, next) => {
     return;
   }
   try {
+    await refreshPricesIfStale();
     const filter: Record<string, unknown> = {};
     if (parsed.data.commodityId) filter.commodityId = parsed.data.commodityId;
     if (parsed.data.provinceCode) filter.provinceCode = parsed.data.provinceCode;
@@ -78,6 +80,7 @@ apiRouter.get('/market/prices/history', async (req, res, next) => {
     return;
   }
   try {
+    await refreshPricesIfStale();
     const filter: Record<string, unknown> = { commodityId: parsed.data.commodityId };
     if (parsed.data.market) filter.market = parsed.data.market;
     if (parsed.data.from || parsed.data.to) {
