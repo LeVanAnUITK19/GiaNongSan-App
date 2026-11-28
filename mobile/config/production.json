@@ -1,0 +1,7 @@
+{
+  "APP_ENV": "production",
+  "API_BASE_URL": "",
+  "ENABLE_DEMO_DATA": false,
+  "ENABLE_ADS": false,
+  "ENABLE_FIREBASE": false
+}

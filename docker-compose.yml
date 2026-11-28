@@ -1,0 +1,25 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      MONGODB_URI: mongodb://mongo:27017/nong_san_viet
+      MONGODB_DB_NAME: nong_san_viet
+      ENABLE_DEMO_DATA: "false"
+    depends_on:
+      - mongo
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  mongo_data:

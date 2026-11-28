@@ -1,0 +1,33 @@
+# Secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# Node
+**/node_modules/
+backend/dist/
+npm-debug.log*
+
+# Flutter / Dart
+.dart_tool/
+**/.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+**/build/
+**/.pub-cache/
+**/.packages
+
+# Local tool state and generated files
+/.pub-cache/
+/.local/
+/.npm-cache/
+/coverage/
+*.log
+*.iml
+.idea/
+.vscode/
+
+# Signing material
+*.jks
+*.keystore
+key.properties
