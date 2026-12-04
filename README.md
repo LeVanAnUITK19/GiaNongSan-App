@@ -1,92 +1,60 @@
-# Nông Sản Việt
+# Nông Sản Việt · Vietnam Agricultural Prices
 
-Ứng dụng Flutter ưu tiên Android, hỗ trợ người trồng theo dõi giá nông sản và quản lý mùa vụ bằng giao diện tiếng Việt, đơn vị tiền tệ VND.
+A Vietnamese-language Flutter application for following agricultural prices and managing farm seasons. The Android-first client keeps grower records on-device and uses a separate Node.js API for market data.
 
-## Tính năng
+## Implemented features
 
-- Năm tab chính theo thứ tự **Trang chủ**, **Bảng giá**, **Biểu đồ**, **Mùa vụ**, **Tiện ích**.
-- Tra cứu, lọc và xem chi tiết giá; biểu đồ dùng lịch sử từ API khi backend có dữ liệu.
-- Quản lý mùa vụ, nhật ký kèm ảnh, chi phí, thu hoạch, bán hàng và công việc. Cơ sở dữ liệu SQLite cùng ảnh nhật ký được giữ trên thiết bị; ứng dụng không đồng bộ dữ liệu mùa vụ lên backend.
-- Công cụ tính toán nông nghiệp, danh sách yêu thích, ngưỡng cảnh báo và sao lưu/khôi phục dữ liệu mùa vụ.
-- Backend REST API dùng Node.js, TypeScript, Express và MongoDB/Mongoose tùy cấu hình.
+| Area | Capability |
+| --- | --- |
+| Market prices | Browse and filter prices, view commodity details and plot available API history |
+| Farm records | Manage growing seasons, diary photos, expenses, harvests, sales and farm tasks |
+| Tools | Farm calculations, favorites, alert thresholds and local backup and restore |
 
-> Bản production tắt dữ liệu minh họa. Chỉ bật fixture trong môi trường phát triển và các giá này luôn được gắn nhãn minh họa. Nguồn giá thật chỉ được bật sau khi cấu hình backend và xác minh điều khoản sử dụng phù hợp.
+## Architecture
 
-## Cấu trúc
-
-```text
-mobile/   Ứng dụng Flutter Android/iOS
-backend/  REST API Node.js/TypeScript
-docs/     Tài liệu kiến trúc, API, dữ liệu và phát hành
-design/   Tài liệu tham chiếu giao diện
+```mermaid
+flowchart TD
+    Mobile[Flutter app] -->|Farm records| Local[SQLite and local photo storage]
+    Mobile -->|Market data over REST| API[Node.js and Express API]
+    API -->|Configured persistence| Mongo[MongoDB]
+    API -.->|Requires configured access| Provider[Price data providers]
 ```
 
-## Chạy ứng dụng Flutter
+The mobile app keeps farm records and diary photos in app-private storage. The API serves market data, with MongoDB configured on the server. Farm records stay on the device. Development fixtures are labeled as demo data. The production build disables fixtures. Live market coverage depends on provider configuration, data availability and distribution rights.
 
-Cần cài Flutter SDK phù hợp với ràng buộc SDK trong `mobile/pubspec.yaml` và Android SDK nếu chạy trên Android.
+## Interface preview
 
-```powershell
+![Nông Sản Việt main screens design reference](design/references/main-screens.png)
+
+*Design reference. This image illustrates the interface and does not represent a captured device build or live market prices.*
+
+## Run locally
+
+Use Flutter compatible with [mobile/pubspec.yaml](mobile/pubspec.yaml), the Android SDK and Node.js 22 for the API.
+
+```sh
 cd mobile
 flutter pub get
 flutter run --dart-define-from-file=config/preview.json
+flutter analyze
+flutter test
 ```
 
-`config/preview.json` bật dữ liệu minh họa để xem giao diện. Cấu hình này không phải dữ liệu giá giao dịch. `config/production.json` tắt dữ liệu minh họa và trỏ tới API production hiện được cấu hình trong repo. `config/development.json` dùng cho môi trường phát triển.
+To run the API independently from the repository root:
 
-Để đổi backend, đặt `API_BASE_URL` bằng build define hoặc trong tệp cấu hình phù hợp. Không đưa URI MongoDB hay khóa nhà cung cấp giá vào ứng dụng Flutter.
-
-## Chạy backend
-
-Cần Node.js 22. MongoDB là tùy chọn cho các chức năng cần lưu trữ; cấu hình kết nối nằm ở backend.
-
-```powershell
+```sh
 cd backend
 npm ci
-Copy-Item .env.example .env
+cp .env.example .env
 npm run dev
 ```
 
-Đặt `MONGODB_URI` và các khóa nhà cung cấp giá trong `backend/.env` cục bộ hoặc secrets của môi trường triển khai. Tệp `.env` không được commit. API mặc định chạy cổng `3000`; `/health` kiểm tra tiến trình và `/ready` kiểm tra trạng thái sẵn sàng của MongoDB. Xem [hướng dẫn triển khai Render](docs/DEPLOY_RENDER.md) để cấu hình dịch vụ.
+Configure private values in the local environment. The API listens on port 3000 by default. `/health` checks the process and `/ready` reports database readiness. Use `API_BASE_URL` in the Flutter build configuration to connect to a development API.
 
-## Kiểm tra và build
+## Engineering notes
 
-Các lệnh kiểm tra được cấu hình trong CI:
-
-```powershell
-# Flutter
-cd mobile
-flutter pub get
-dart format --output=none --set-exit-if-changed lib test
-flutter analyze
-flutter test
-flutter build apk --debug --dart-define-from-file=config/development.json
-
-# Backend
-cd ..\backend
-npm ci
-npm run typecheck
-npm test
-npm run build
-```
-
-APK debug không phải bản phát hành. Muốn build release Android cần tạo upload key riêng và lưu cấu hình ký ngoài repo theo hướng dẫn trong `mobile/android/app/build.gradle.kts`.
-
-## Dữ liệu và quyền riêng tư
-
-- Mùa vụ, bản ghi canh tác và ảnh được lưu trong vùng dữ liệu riêng của ứng dụng trên thiết bị. Tệp sao lưu do người dùng tự chọn nơi lưu.
-- Backend chỉ xử lý dữ liệu giá và cấu hình dịch vụ; không gửi dữ liệu mùa vụ riêng tư lên máy chủ.
-- Không commit `.env`, khóa API, URI Atlas, Firebase Admin key, keystore hoặc mật khẩu ký.
-- Trước khi phát hành dữ liệu giá, xác minh điều khoản, quota và quyền sử dụng/phân phối của từng nhà cung cấp.
-
-## Tài liệu
-
-- [Trạng thái triển khai](docs/IMPLEMENTATION_STATUS.md)
-- [Kiến trúc](docs/ARCHITECTURE.md)
-- [Điều hướng](docs/NAVIGATION.md)
-- [API](docs/API.md)
-- [Cơ sở dữ liệu](docs/DATABASE.md)
-- [SQLite cục bộ](docs/LOCAL_DATABASE.md)
-- [Nhà cung cấp dữ liệu](docs/DATA_PROVIDERS.md)
-- [Kết nối MongoDB Atlas](docs/MONGODB_ATLAS_SETUP.md)
-- [Chính sách quyền riêng tư](docs/PRIVACY_POLICY.md)
-- [Nội dung cửa hàng ứng dụng](docs/app-store-copy.md)
+- [System architecture](docs/ARCHITECTURE.md) · [Implementation status](docs/IMPLEMENTATION_STATUS.md)
+- [REST API](docs/API.md) · [Backend data model](docs/DATABASE.md) · [On-device SQLite](docs/LOCAL_DATABASE.md)
+- [Price providers](docs/DATA_PROVIDERS.md) · [Render configuration guide](docs/DEPLOY_RENDER.md) · [Privacy policy](docs/PRIVACY_POLICY.md)
+- [CI workflow](.github/workflows/ci.yml) includes Flutter analysis, tests and a debug build, plus backend type checking, tests and build.
+- Android release builds require local upload signing configuration. See [Gradle configuration](mobile/android/app/build.gradle.kts). The Render blueprint and production client config describe intended settings. Deployment and provider availability should be verified separately.
