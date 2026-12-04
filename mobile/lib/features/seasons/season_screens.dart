@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/app_store.dart';
 import '../../core/app_theme.dart';
 import '../../core/calculations.dart';
+import '../../core/commodity_assets.dart';
 import '../../core/widgets.dart';
 
 class SeasonListScreen extends StatelessWidget {
@@ -223,11 +224,10 @@ class _SeasonCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  IconTile(
-                    _cropIcon(season.crop),
+                  CommodityImage(
+                    name: season.crop,
+                    fallbackIcon: _cropIcon(season.crop),
                     size: 47,
-                    background: AppColors.lightGold,
-                    color: AppColors.darkGold,
                   ),
                   const SizedBox(width: 11),
                   Expanded(
@@ -957,85 +957,94 @@ class _SeasonDetailScreenState extends State<SeasonDetailScreen> {
 class _SeasonHero extends StatelessWidget {
   const _SeasonHero({required this.season});
   final Season season;
+
   @override
-  Widget build(BuildContext context) => Container(
-    height: 150,
-    clipBehavior: Clip.antiAlias,
-    decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
-    child: Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          'assets/backgrounds/onboarding-coffee.png',
-          fit: BoxFit.cover,
-          alignment: const Alignment(0, .87),
-        ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [
-                AppColors.darkGreen.withValues(alpha: .86),
-                AppColors.darkGreen.withValues(alpha: .38),
-                Colors.transparent,
+  Widget build(BuildContext context) {
+    final background = CommodityAssets.seasonBackgroundPath(season.crop);
+    return Container(
+      height: 150,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20)),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            background ?? 'assets/backgrounds/onboarding-coffee.png',
+            fit: BoxFit.cover,
+            alignment: const Alignment(0, .87),
+            errorBuilder: (context, error, stackTrace) => Image.asset(
+              'assets/backgrounds/onboarding-coffee.png',
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, .87),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  AppColors.darkGreen.withValues(alpha: .86),
+                  AppColors.darkGreen.withValues(alpha: .38),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(17),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  season.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${season.crop}  •  ${season.region}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 11),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.grass_rounded,
+                      color: Color(0xFFC6F08D),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    _StatusPill(season.phase),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Diện tích ${formatNumber(season.area)} ${season.areaUnit}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(17),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                season.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '${season.crop}  •  ${season.region}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 11),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.grass_rounded,
-                    color: Color(0xFFC6F08D),
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  _StatusPill(season.phase),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Diện tích ${formatNumber(season.area)} ${season.areaUnit}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (enableDemoData)
-          const Positioned(right: 11, top: 11, child: DemoBadge(text: 'Mẫu')),
-      ],
-    ),
-  );
+          if (enableDemoData)
+            const Positioned(right: 11, top: 11, child: DemoBadge(text: 'Mẫu')),
+        ],
+      ),
+    );
+  }
 }
 
 class _SeasonTimeline extends StatelessWidget {

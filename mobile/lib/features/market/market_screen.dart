@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_store.dart';
 import '../../core/app_theme.dart';
+import '../../core/commodity_assets.dart';
 import '../../core/market_data.dart';
 import '../../core/widgets.dart';
 
@@ -158,35 +159,43 @@ class _MarketScreenState extends State<MarketScreen> {
               ),
             ),
             const SizedBox(height: 9),
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 5,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  size: 18,
-                  color: AppColors.green,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: AppColors.green,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'Khu vực',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 8),
+                    DropdownButton<String>(
+                      value: _region,
+                      isDense: true,
+                      underline: const SizedBox.shrink(),
+                      items: _regions
+                          .map(
+                            (region) => DropdownMenuItem(
+                              value: region,
+                              child: Text(formatMarketLabel(region)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        setState(() => _region = value ?? _region);
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 6),
-                const Text(
-                  'Khu vực',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(width: 12),
-                DropdownButton<String>(
-                  value: _region,
-                  underline: const SizedBox.shrink(),
-                  items: _regions
-                      .map(
-                        (region) => DropdownMenuItem(
-                          value: region,
-                          child: Text(region),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    setState(() => _region = value ?? _region);
-                  },
-                ),
-                const Spacer(),
                 DemoBadge(text: _sourceLabel),
               ],
             ),
@@ -337,7 +346,12 @@ class _MarketScreenState extends State<MarketScreen> {
               const SizedBox(height: 14),
               for (final quote in selected)
                 ListTile(
-                  leading: Icon(quote.icon, color: AppColors.green),
+                  leading: CommodityImage(
+                    id: quote.id,
+                    name: quote.name,
+                    fallbackIcon: quote.icon,
+                    size: 40,
+                  ),
                   title: Text(
                     quote.name,
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -396,11 +410,11 @@ class _QuoteRow extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     minVerticalPadding: 8,
     onTap: onTap,
-    leading: IconTile(
-      quote.icon,
-      size: 42,
-      background: AppColors.lightGold,
-      color: AppColors.darkGold,
+    leading: CommodityImage(
+      id: quote.id,
+      name: quote.name,
+      fallbackIcon: quote.icon,
+      size: 48,
     ),
     title: Text(
       quote.name,
@@ -409,7 +423,7 @@ class _QuoteRow extends StatelessWidget {
     subtitle: Text(
       quote.isDemo
           ? 'Dữ liệu minh họa • không phải giá giao dịch'
-          : '${quote.market} • ${quote.source.isEmpty ? 'Nguồn chưa rõ' : quote.source} • ${quote.isCached ? 'Đã lưu' : 'Cập nhật ${formatDate(quote.observedAt ?? DateTime.now())}'}',
+          : '${formatMarketLabel(quote.market)} • ${quote.source.isEmpty ? 'Nguồn chưa rõ' : quote.source} • ${quote.isCached ? 'Đã lưu' : 'Cập nhật ${formatDate(quote.observedAt ?? DateTime.now())}'}',
       style: const TextStyle(fontSize: 11, color: AppColors.muted),
     ),
     trailing: SizedBox(
@@ -557,11 +571,11 @@ class _CommodityDetailScreenState extends State<CommodityDetailScreen> {
                   children: [
                     Row(
                       children: [
-                        IconTile(
-                          quote.icon,
+                        CommodityImage(
+                          id: quote.id,
+                          name: quote.name,
+                          fallbackIcon: quote.icon,
                           size: 50,
-                          background: AppColors.lightGold,
-                          color: AppColors.darkGold,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -611,7 +625,7 @@ class _CommodityDetailScreenState extends State<CommodityDetailScreen> {
                         Expanded(
                           child: _DetailInfo(
                             label: 'Khu vực',
-                            value: quote.market,
+                            value: formatMarketLabel(quote.market),
                           ),
                         ),
                         Expanded(

@@ -1,16 +1,29 @@
 # Nông Sản Việt
 
-Ứng dụng Flutter ưu tiên Android để tham khảo giá nông sản và quản lý mùa vụ. Giao diện theo bộ thiết kế đính kèm, dùng tiếng Việt, tông xanh rừng và vàng nông sản.
+Ứng dụng Flutter ưu tiên Android, hỗ trợ người trồng theo dõi giá nông sản và quản lý mùa vụ bằng giao diện tiếng Việt, đơn vị tiền tệ VND.
 
-## Trạng thái hiện tại
+## Tính năng
 
-- Mobile: Flutter Android/iOS; có đúng 5 tab chính theo thứ tự Trang chủ, Bảng giá, Biểu đồ, Mùa vụ, Tiện ích.
-- Mùa vụ: SQLite cục bộ cho mùa vụ, nhật ký, ảnh đính kèm cục bộ, chi phí, thu hoạch, bán hàng và việc cần làm; có sửa mùa vụ và xuất/khôi phục tệp sao lưu JSON gồm ảnh.
-- Giá: backend có API đọc danh mục và lịch sử; app lưu yêu thích/ngưỡng cảnh báo trên máy, chưa nối nguồn giá hoặc gửi thông báo. Bản production không sinh giá giả.
-- Backend: Node.js + TypeScript + Express + Mongoose, có health check và cấu hình chờ MongoDB Atlas.
-- Chưa có nguồn giá được cấp quyền phân phối, thông báo hệ điều hành, Firebase, AdMob, xác thực người dùng hoặc đồng bộ dữ liệu mùa vụ lên máy chủ.
+- Năm tab chính theo thứ tự **Trang chủ**, **Bảng giá**, **Biểu đồ**, **Mùa vụ**, **Tiện ích**.
+- Tra cứu, lọc và xem chi tiết giá; biểu đồ dùng lịch sử từ API khi backend có dữ liệu.
+- Quản lý mùa vụ, nhật ký kèm ảnh, chi phí, thu hoạch, bán hàng và công việc. Cơ sở dữ liệu SQLite cùng ảnh nhật ký được giữ trên thiết bị; ứng dụng không đồng bộ dữ liệu mùa vụ lên backend.
+- Công cụ tính toán nông nghiệp, danh sách yêu thích, ngưỡng cảnh báo và sao lưu/khôi phục dữ liệu mùa vụ.
+- Backend REST API dùng Node.js, TypeScript, Express và MongoDB/Mongoose tùy cấu hình.
 
-## Chạy ứng dụng Android
+> Bản production tắt dữ liệu minh họa. Chỉ bật fixture trong môi trường phát triển và các giá này luôn được gắn nhãn minh họa. Nguồn giá thật chỉ được bật sau khi cấu hình backend và xác minh điều khoản sử dụng phù hợp.
+
+## Cấu trúc
+
+```text
+mobile/   Ứng dụng Flutter Android/iOS
+backend/  REST API Node.js/TypeScript
+docs/     Tài liệu kiến trúc, API, dữ liệu và phát hành
+design/   Tài liệu tham chiếu giao diện
+```
+
+## Chạy ứng dụng Flutter
+
+Cần cài Flutter SDK phù hợp với ràng buộc SDK trong `mobile/pubspec.yaml` và Android SDK nếu chạy trên Android.
 
 ```powershell
 cd mobile
@@ -18,9 +31,13 @@ flutter pub get
 flutter run --dart-define-from-file=config/preview.json
 ```
 
-`config/preview.json` bật dữ liệu minh họa và không gọi backend để xem giao diện trên máy thật hoặc máy ảo. Giá minh họa có nhãn trong giao diện, không phải báo giá giao dịch. `config/development.json` dành cho phát triển có backend; `mobile/config/production.json` tắt dữ liệu demo.
+`config/preview.json` bật dữ liệu minh họa để xem giao diện. Cấu hình này không phải dữ liệu giá giao dịch. `config/production.json` tắt dữ liệu minh họa và trỏ tới API production hiện được cấu hình trong repo. `config/development.json` dùng cho môi trường phát triển.
+
+Để đổi backend, đặt `API_BASE_URL` bằng build define hoặc trong tệp cấu hình phù hợp. Không đưa URI MongoDB hay khóa nhà cung cấp giá vào ứng dụng Flutter.
 
 ## Chạy backend
+
+Cần Node.js 22. MongoDB là tùy chọn cho các chức năng cần lưu trữ; cấu hình kết nối nằm ở backend.
 
 ```powershell
 cd backend
@@ -29,50 +46,47 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Để kết nối Atlas, điền `MONGODB_URI` trong `backend/.env` hoặc secret của môi trường chạy backend. Không đưa URI vào Flutter, Git hoặc tệp cấu hình mobile. API `/health` là liveness; `/ready` chỉ thành công khi MongoDB đã kết nối.
+Đặt `MONGODB_URI` và các khóa nhà cung cấp giá trong `backend/.env` cục bộ hoặc secrets của môi trường triển khai. Tệp `.env` không được commit. API mặc định chạy cổng `3000`; `/health` kiểm tra tiến trình và `/ready` kiểm tra trạng thái sẵn sàng của MongoDB. Xem [hướng dẫn triển khai Render](docs/DEPLOY_RENDER.md) để cấu hình dịch vụ.
 
-## Kiểm tra
+## Kiểm tra và build
+
+Các lệnh kiểm tra được cấu hình trong CI:
 
 ```powershell
+# Flutter
 cd mobile
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
+flutter build apk --debug --dart-define-from-file=config/development.json
 
+# Backend
 cd ..\backend
+npm ci
 npm run typecheck
 npm test
 npm run build
 ```
 
-Tạo APK Android debug (cần Android SDK và dung lượng trống phù hợp):
+APK debug không phải bản phát hành. Muốn build release Android cần tạo upload key riêng và lưu cấu hình ký ngoài repo theo hướng dẫn trong `mobile/android/app/build.gradle.kts`.
 
-```powershell
-cd mobile
-flutter build apk --debug --target-platform=android-arm64 --dart-define-from-file=config/preview.json
-```
+## Dữ liệu và quyền riêng tư
 
-APK ARM64 dùng kiểm tra hiện tại nằm ở `build/app/outputs/flutter-apk/app-debug.apk`; đây là bản debug chưa ký phát hành.
-
-## Cấu hình Atlas
-
-1. Tạo database user với quyền tối thiểu trên database `nong_san_viet`.
-2. Chỉ cho phép IP của máy phát triển hoặc dịch vụ backend trong Atlas Network Access.
-3. Đặt connection string vào `MONGODB_URI` trên máy/backend, không commit `.env`.
-4. Triển khai backend qua HTTPS rồi điền URL vào build define `API_BASE_URL`.
-5. Chỉ bật nguồn giá sau khi xác minh tài liệu API, hạn mức, quyền dùng thương mại và quyền lưu/phân phối lại dữ liệu.
+- Mùa vụ, bản ghi canh tác và ảnh được lưu trong vùng dữ liệu riêng của ứng dụng trên thiết bị. Tệp sao lưu do người dùng tự chọn nơi lưu.
+- Backend chỉ xử lý dữ liệu giá và cấu hình dịch vụ; không gửi dữ liệu mùa vụ riêng tư lên máy chủ.
+- Không commit `.env`, khóa API, URI Atlas, Firebase Admin key, keystore hoặc mật khẩu ký.
+- Trước khi phát hành dữ liệu giá, xác minh điều khoản, quota và quyền sử dụng/phân phối của từng nhà cung cấp.
 
 ## Tài liệu
 
+- [Trạng thái triển khai](docs/IMPLEMENTATION_STATUS.md)
 - [Kiến trúc](docs/ARCHITECTURE.md)
-- [Định tuyến và điều hướng](docs/NAVIGATION.md)
-- [Danh mục API](docs/API.md)
+- [Điều hướng](docs/NAVIGATION.md)
+- [API](docs/API.md)
 - [Cơ sở dữ liệu](docs/DATABASE.md)
 - [SQLite cục bộ](docs/LOCAL_DATABASE.md)
 - [Nhà cung cấp dữ liệu](docs/DATA_PROVIDERS.md)
 - [Kết nối MongoDB Atlas](docs/MONGODB_ATLAS_SETUP.md)
-- [Trạng thái triển khai](docs/IMPLEMENTATION_STATUS.md)
-- [Tham chiếu thiết kế](design/references/)
-
-## Phát triển
-
-Trong cấu hình mặc định không có URI Atlas, API vẫn chạy health check và danh mục; endpoint giá trả trạng thái chưa khả dụng. Không nạp giá hoặc lịch sử tự tạo vào production.
+- [Chính sách quyền riêng tư](docs/PRIVACY_POLICY.md)
+- [Nội dung cửa hàng ứng dụng](docs/app-store-copy.md)

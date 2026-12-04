@@ -1,8 +1,22 @@
+import java.io.File
+import java.util.Properties
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val uploadKeyPropertiesFile = File(
+    System.getProperty("user.home"),
+    ".android/nong_san_viet_upload.properties",
+)
+val uploadKeyProperties = Properties()
+if (uploadKeyPropertiesFile.isFile) {
+    uploadKeyPropertiesFile.inputStream().use { uploadKeyProperties.load(it) }
+}
+val uploadStoreFile = uploadKeyProperties.getProperty("storeFile")?.let(::File)
 
 android {
     namespace = "vn.nongsanviet.nong_san_viet"
@@ -16,7 +30,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "vn.nongsanviet.nong_san_viet"
+        applicationId = "levanan.nongsanviet"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -29,11 +43,32 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (uploadStoreFile != null) {
+                storeFile = uploadStoreFile
+                storePassword = uploadKeyProperties.getProperty("storePassword")
+                keyAlias = uploadKeyProperties.getProperty("keyAlias")
+                keyPassword = uploadKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+if (!uploadKeyPropertiesFile.isFile) {
+    tasks.configureEach {
+        if (name.contains("Release", ignoreCase = true)) {
+            doFirst {
+                throw GradleException(
+                    "Missing upload key at ${uploadKeyPropertiesFile.absolutePath}. Create a private upload key before building a release."
+                )
+            }
         }
     }
 }

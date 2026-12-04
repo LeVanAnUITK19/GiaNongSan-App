@@ -8,6 +8,38 @@ import 'app_store.dart';
 
 enum MarketDataSource { live, cached, demo, empty, unavailable }
 
+const _marketLabels = <String, String>{
+  'toàn quốc': 'Toàn quốc',
+  'dak-lak': 'Đắk Lắk',
+  'dak-nong': 'Đắk Nông',
+  'gia-lai': 'Gia Lai',
+  'kon-tum': 'Kon Tum',
+  'lam-dong': 'Lâm Đồng',
+  'dong-nai': 'Đồng Nai',
+  'ben-tre': 'Bến Tre',
+  'tien-giang': 'Tiền Giang',
+  'binh-phuoc': 'Bình Phước',
+  'binh-duong': 'Bình Dương',
+  'binh-thuan': 'Bình Thuận',
+  'tay-ninh': 'Tây Ninh',
+  'vinh-long': 'Vĩnh Long',
+  'soc-trang': 'Sóc Trăng',
+  'an-giang': 'An Giang',
+  'can-tho': 'Cần Thơ',
+  'dong-thap': 'Đồng Tháp',
+};
+
+String formatMarketLabel(String market) {
+  final key = market.trim().toLowerCase().replaceAll('_', '-');
+  final localized = _marketLabels[key];
+  if (localized != null) return localized;
+  return market
+      .split(RegExp(r'[-_]'))
+      .where((part) => part.isNotEmpty)
+      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .join(' ');
+}
+
 class LatestQuotesResult {
   const LatestQuotesResult({
     required this.quotes,
@@ -402,7 +434,10 @@ class MarketDataRepository {
           );
   final Dio _dio;
 
-  static const _baseUrlValue = String.fromEnvironment('API_BASE_URL');
+  static const _baseUrlValue = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://gianongsan-app.onrender.com/api/v1',
+  );
   static final _baseUrl = _baseUrlValue.replaceFirst(RegExp(r'/+$'), '');
   static const _cacheKey = 'latest_price_cache_v1';
 
@@ -487,13 +522,17 @@ class MarketDataRepository {
     int days = 30,
   }) async {
     if (_baseUrl.isEmpty) return const [];
+    final to = DateTime.now().toUtc();
+    final from = to.subtract(Duration(days: days.clamp(1, 365).toInt()));
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '$_baseUrl/market/prices/history',
         queryParameters: {
           'commodityId': commodityId,
           'market': ?market,
-          'limit': days,
+          'from': from.toIso8601String(),
+          'to': to.toIso8601String(),
+          'limit': 365,
         },
       );
       final rows = response.data?['items'];

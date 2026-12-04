@@ -20,6 +20,7 @@ npm-debug.log*
 # Local tool state and generated files
 /.pub-cache/
 /.local/
+/.codex-mobile-ui-appdata-*/
 /.npm-cache/
 /coverage/
 *.log

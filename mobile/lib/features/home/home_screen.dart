@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_store.dart';
 import '../../core/app_theme.dart';
+import '../../core/commodity_assets.dart';
 import '../../core/market_data.dart';
 import '../../core/widgets.dart';
 import '../seasons/season_screens.dart';
@@ -375,7 +376,7 @@ class _MarketSummaryHero extends StatelessWidget {
                 ],
                 const SizedBox(height: 10),
                 Text(
-                  '${quote.market} • ${formatDate(quote.observedAt ?? DateTime.now())}',
+                  '${formatMarketLabel(quote.market)} • ${formatDate(quote.observedAt ?? DateTime.now())}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white70, fontSize: 11),
@@ -392,18 +393,12 @@ class _MarketSummaryHero extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Container(
-            width: 62,
-            height: 62,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .14),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.trending_up_rounded,
-              color: AppColors.gold,
-              size: 34,
-            ),
+          CommodityImage(
+            id: quote.id,
+            name: quote.name,
+            fallbackIcon: quote.icon,
+            size: 72,
+            radius: 16,
           ),
         ],
       ),
@@ -422,7 +417,12 @@ class _HomeQuoteRows extends StatelessWidget {
         for (var i = 0; i < quotes.length; i++) ...[
           ListTile(
             minVerticalPadding: 5,
-            leading: Icon(quotes[i].icon, color: AppColors.green),
+            leading: CommodityImage(
+              id: quotes[i].id,
+              name: quotes[i].name,
+              fallbackIcon: quotes[i].icon,
+              size: 48,
+            ),
             title: Text(
               quotes[i].name,
               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
@@ -430,7 +430,7 @@ class _HomeQuoteRows extends StatelessWidget {
             subtitle: Text(
               quotes[i].isDemo
                   ? 'Dữ liệu minh họa • không phải giá giao dịch'
-                  : '${quotes[i].market} • ${quotes[i].source.isEmpty ? 'Nguồn chưa rõ' : quotes[i].source} • ${formatDate(quotes[i].observedAt ?? DateTime.now())}${quotes[i].isCached ? ' • Đã lưu' : ''}',
+                  : '${formatMarketLabel(quotes[i].market)} • ${quotes[i].source.isEmpty ? 'Nguồn chưa rõ' : quotes[i].source} • ${formatDate(quotes[i].observedAt ?? DateTime.now())}${quotes[i].isCached ? ' • Đã lưu' : ''}',
               style: const TextStyle(fontSize: 11),
             ),
             trailing: Column(
@@ -549,7 +549,11 @@ class _HomeSeasonCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const IconTile(Icons.eco_rounded, size: 44),
+                  CommodityImage(
+                    name: season.crop,
+                    fallbackIcon: Icons.eco_rounded,
+                    size: 44,
+                  ),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(

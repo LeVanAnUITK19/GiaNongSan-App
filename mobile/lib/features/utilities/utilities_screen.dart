@@ -915,7 +915,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     ),
                     title: Text(items[index].name),
                     subtitle: Text(
-                      '${items[index].isDemo ? 'Giá minh họa' : 'Giá đã lưu'} • ${items[index].market} • ${items[index].observedAt == null ? 'chưa rõ ngày' : formatDate(items[index].observedAt!)}',
+                      '${items[index].isDemo ? 'Giá minh họa' : 'Giá đã lưu'} • ${formatMarketLabel(items[index].market)} • ${items[index].observedAt == null ? 'chưa rõ ngày' : formatDate(items[index].observedAt!)}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

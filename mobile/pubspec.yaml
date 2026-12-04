@@ -1,7 +1,7 @@
 name: nong_san_viet
 description: "Nông Sản Việt — giá nông sản và quản lý mùa vụ."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.2+3
 
 environment:
   sdk: ^3.13.4
@@ -29,3 +29,5 @@ flutter:
     - assets/branding/logo.png
     - assets/branding/logo-mark.png
     - assets/backgrounds/onboarding-coffee.png
+    - assets/commodities/
+    - assets/season_backgrounds/
